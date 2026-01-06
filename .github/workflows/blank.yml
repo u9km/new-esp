@@ -25,22 +25,24 @@ jobs:
           git clone --recursive https://github.com/theos/theos.git "$GITHUB_WORKSPACE/theos"
           echo "THEOS=$GITHUB_WORKSPACE/theos" >> $GITHUB_ENV
 
-      - name: Extract SDK zip (local)
+      - name: Extract SDK zip into project (mini/)
         run: |
-          # تأكد أن ملف zip موجود في جذر الريبو بنفس الاسم
+          # لازم يكون ملف الـ zip موجود في جذر الريبو بهذا الاسم
           test -f "PG_SAQER_(v4.2.0)_iOS.zip"
 
-          unzip -o "PG_SAQER_(v4.2.0)_iOS.zip" -d .
+          # فكّه داخل mini/ عشان يصير عندك mini/SDK/ ...
+          unzip -o "PG_SAQER_(v4.2.0)_iOS.zip" -d "mini"
 
-          echo "== Root =="
-          ls -la
+          echo "== mini root =="
+          ls -la mini
 
-          echo "== SDK =="
-          if [ -d "SDK" ]; then ls -la "SDK" | head -n 50; fi
+          echo "== mini/SDK =="
+          if [ -d "mini/SDK" ]; then ls -la "mini/SDK" | head -n 50; fi
 
       - name: Build package
         run: |
           export THEOS="$GITHUB_WORKSPACE/theos"
+          cd mini
           make clean
           make package
 
@@ -49,6 +51,6 @@ jobs:
         with:
           name: deb-package
           path: |
-            packages/*.deb
-            .theos/_/packages/*.deb
+            mini/packages/*.deb
+            mini/.theos/_/packages/*.deb
           if-no-files-found: warn
