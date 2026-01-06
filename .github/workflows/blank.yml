@@ -1,0 +1,54 @@
+name: Build (Theos)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies (Homebrew)
+        run: |
+          brew update
+          brew install dpkg ldid make git unzip
+
+      - name: Setup Theos
+        run: |
+          git clone --recursive https://github.com/theos/theos.git "$GITHUB_WORKSPACE/theos"
+          echo "THEOS=$GITHUB_WORKSPACE/theos" >> $GITHUB_ENV
+
+      - name: Extract SDK zip into project
+        run: |
+          # عدّل المسار حسب مكان مشروعك داخل الريبو
+          cd mini
+
+          # عدّل اسم الملف حسب مكانه عندك داخل الريبو
+          unzip -o "../third_party/PG_SAQER_(v4.2.0)_iOS.zip" -d .
+
+          # للتأكد أن الملفات صارت موجودة
+          ls -la
+          ls -la SDK | head -n 20
+
+      - name: Build package
+        run: |
+          cd mini
+          export THEOS="$GITHUB_WORKSPACE/theos"
+          make clean
+          make package
+
+      - name: Upload deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deb-package
+          path: |
+            mini/packages/*.deb
+            mini/.theos/_/packages/*.deb
+          if-no-files-found: warn
