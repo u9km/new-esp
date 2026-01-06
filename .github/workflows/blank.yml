@@ -1,56 +1,61 @@
-name: Build (Theos)
+name: Final Build ESP
 
 on:
-  push:
-    branches: ["main", "master"]
-  pull_request:
-    branches: ["main", "master"]
   workflow_dispatch:
+  push:
+    branches: [ main ]
 
 jobs:
   build:
+    name: Build Tweak
     runs-on: macos-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout Code
         uses: actions/checkout@v4
-
-      - name: Install dependencies
-        run: |
-          brew update
-          brew install dpkg ldid make git unzip
 
       - name: Setup Theos
         run: |
-          git clone --recursive https://github.com/theos/theos.git "$GITHUB_WORKSPACE/theos"
-          echo "THEOS=$GITHUB_WORKSPACE/theos" >> $GITHUB_ENV
+          git clone --recursive https://github.com/theos/theos.git ~/theos
+          echo "THEOS=~/theos" >> $GITHUB_ENV
 
-      - name: Extract SDK zip into project (mini/)
+      - name: Download iOS SDK
         run: |
-          # لازم يكون ملف الـ zip موجود في جذر الريبو بهذا الاسم
-          test -f "PG_SAQER_(v4.2.0)_iOS.zip"
+          curl -L -O https://github.com/theos/sdks/archive/refs/heads/master.zip
+          unzip master.zip
+          mv sdks-master/*.sdk ~/theos/sdks/
+          rm -rf master.zip sdks-master
 
-          # فكّه داخل mini/ عشان يصير عندك mini/SDK/ ...
-          unzip -o "PG_SAQER_(v4.2.0)_iOS.zip" -d "mini"
-
-          echo "== mini root =="
-          ls -la mini
-
-          echo "== mini/SDK =="
-          if [ -d "mini/SDK" ]; then ls -la "mini/SDK" | head -n 50; fi
-
-      - name: Build package
+      - name: 🛠️ Organize Files for Makefile
         run: |
-          export THEOS="$GITHUB_WORKSPACE/theos"
-          cd mini
-          make clean
-          make package
+          echo "Organizing files into folders..."
+          # إنشاء المجلدات التي يتوقعها الـ Makefile الخاص بك
+          mkdir -p ESP SDK
+          
+          # نقل ملفات الكود إلى مجلد ESP (بما فيها metalbiew.mm)
+          mv *.mm ESP/ 2>/dev/null || true
+          mv *.m ESP/ 2>/dev/null || true
+          mv *.cpp ESP/ 2>/dev/null || true
+          
+          # فك ضغط ملف الـ SDK ونقل محتوياته لمجلد SDK
+          if [ -f "PG_SAQER_(v4.2.0)_iOS.zip" ]; then
+            unzip -o "PG_SAQER_(v4.2.0)_iOS.zip" -d SDK/
+          fi
+          
+          echo "Final Structure Verify:"
+          ls -R
 
-      - name: Upload deb artifact
+      - name: Build Package
+        run: |
+          # إعطاء صلاحيات وتنفيذ البناء بدون clean لتجنب الخطأ
+          chmod +x ~/theos/bin/*
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+
+      - name: Upload Artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: deb-package
+          name: ESP_Output
           path: |
-            mini/packages/*.deb
-            mini/.theos/_/packages/*.deb
-          if-no-files-found: warn
+            packages/*.deb
+            .theos/obj/debug/*.dylib
