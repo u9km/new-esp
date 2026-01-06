@@ -2,9 +2,9 @@ name: Build (Theos)
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: ["main", "master"]
   pull_request:
-    branches: [ "main", "master" ]
+    branches: ["main", "master"]
   workflow_dispatch:
 
 jobs:
@@ -15,7 +15,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install dependencies (Homebrew)
+      - name: Install dependencies
         run: |
           brew update
           brew install dpkg ldid make git unzip
@@ -25,21 +25,21 @@ jobs:
           git clone --recursive https://github.com/theos/theos.git "$GITHUB_WORKSPACE/theos"
           echo "THEOS=$GITHUB_WORKSPACE/theos" >> $GITHUB_ENV
 
-      - name: Extract SDK zip into project
+      - name: Extract SDK zip (local)
         run: |
-          # عدّل المسار حسب مكان مشروعك داخل الريبو
-          cd mini
+          # تأكد أن ملف zip موجود في جذر الريبو بنفس الاسم
+          test -f "PG_SAQER_(v4.2.0)_iOS.zip"
 
-          # عدّل اسم الملف حسب مكانه عندك داخل الريبو
-          unzip -o "../third_party/PG_SAQER_(v4.2.0)_iOS.zip" -d .
+          unzip -o "PG_SAQER_(v4.2.0)_iOS.zip" -d .
 
-          # للتأكد أن الملفات صارت موجودة
+          echo "== Root =="
           ls -la
-          ls -la SDK | head -n 20
+
+          echo "== SDK =="
+          if [ -d "SDK" ]; then ls -la "SDK" | head -n 50; fi
 
       - name: Build package
         run: |
-          cd mini
           export THEOS="$GITHUB_WORKSPACE/theos"
           make clean
           make package
@@ -49,6 +49,6 @@ jobs:
         with:
           name: deb-package
           path: |
-            mini/packages/*.deb
-            mini/.theos/_/packages/*.deb
+            packages/*.deb
+            .theos/_/packages/*.deb
           if-no-files-found: warn
